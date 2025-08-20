@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Expense Tracker</title>
+
+<!-- Chart.js CDN -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+  /* --- Theme --- */
+  :root{
+    --bg:#0f1220;
+    --panel:#171a2a;
+    --panel-2:#1f2336;
+    --text:#e8ebff;
+    --muted:#a7b0d3;
+    --accent:#7aa2ff;
+    --accent-2:#66e5d9;
+    --danger:#ff6b6b;
+    --success:#63e6be;
+    --shadow:0 12px 40px rgba(0,0,0,.35);
+    --radius:18px;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Inter, Arial;
+    color:var(--text);
+    background:
+      radial-gradient(1200px 800px at 120% -10%, rgba(102,229,217,.12), transparent 60%),
+      radial-gradient(900px 700px at -20% 120%, rgba(122,162,255,.12), transparent 55%),
+      var(--bg);
+  }
+
+  /* --- Layout --- */
+  .container{
+    max-width:1100px;
+    margin: clamp(16px,3vw,40px) auto;
+    padding: clamp(16px,3vw,28px);
+  }
+
+  .header{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    margin-bottom:18px;
+  }
+  h1{
+    margin:0;
+    font-size: clamp(1.4rem, 1.2rem + 1vw, 2rem);
+    color:var(--accent-2);
+    letter-spacing:.3px;
+  }
+  .actions{
+    display:flex; gap:10px; flex-wrap:wrap;
+  }
+  .btn{
+    background:var(--accent);
+    color:#fff;
+    border:none;
+    padding:10px 14px;
+    border-radius:12px;
+    font-weight:600;
+    cursor:pointer;
+    transition:.25s;
+  }
+  .btn:hover{transform:translateY(-1px); filter:brightness(1.07)}
+  .btn.secondary{background:transparent; color:var(--text); border:1px solid rgba(255,255,255,.12)}
+  .btn.danger{background:var(--danger)}
+
+  /* --- Cards --- */
+  .grid{
+    display:grid;
+    grid-template-columns: 1.2fr .8fr;
+    gap:18px;
+  }
+  @media (max-width: 980px){
+    .grid{grid-template-columns:1fr}
+  }
+
+  .card{
+    background: linear-gradient(180deg, var(--panel), var(--panel-2));
+    border:1px solid rgba(255,255,255,.06);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding:18px;
+  }
+  .card h2{
+    margin:0 0 12px;
+    font-size:1.05rem;
+    color:#dfe7ff;
+  }
+
+  /* --- Form --- */
+  form{
+    display:grid;
+    grid-template-columns: repeat(12, 1fr);
+    gap:12px;
+    align-items: end;
+  }
+  label{font-size:.85rem; color:var(--muted)}
+  .field{
+    grid-column: span 3;
+    display:flex; flex-direction:column; gap:6px;
+  }
+  .field.wide{grid-column: span 6}
+  .field.full{grid-column: 1 / -1}
+  input, select{
+    width:100%;
+    padding:12px 12px;
+    border-radius:12px;
+    border:none;
+    outline:none;
+    background:#0e1120;
+    color:var(--text);
+    border:1px solid rgba(255,255,255,.08);
+  }
+
+  /* --- Summary --- */
+  .summary{
+    display:grid; grid-template-columns: repeat(3, 1fr); gap:12px; margin-top:12px;
+  }
+  .chip{
+    background:#0e1120;
+    border:1px solid rgba(255,255,255,.08);
+    border-radius:16px;
+    padding:12px;
+  }
+  .chip .label{color:var(--muted); font-size:.8rem}
+  .chip .value{font-weight:800; font-size:1.2rem; margin-top:4px}
+  .chip.income .value{color:var(--success)}
+  .chip.expense .value{color:var(--danger)}
+  .chip.balance .value{color:var(--accent-2)}
+
+  /* --- Table --- */
+  .toolbar{
+    display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:10px;
+  }
+  .table{
+    width:100%; border-collapse: collapse; font-size:.95rem;
+  }
+  .table th, .table td{
+    padding:12px; text-align:left;
+    border-bottom:1px solid rgba(255,255,255,.08);
+  }
+  .table th{color:var(--muted); font-weight:600}
+  .pill{
+    padding:4px 10px; border-radius:999px; font-weight:700; font-size:.78rem; display:inline-block;
+  }
+  .pill.income{background:rgba(99,230,190,.12); color:var(--success); border:1px solid rgba(99,230,190,.3)}
+  .pill.expense{background:rgba(255,107,107,.12); color:var(--danger); border:1px solid rgba(255,107,107,.3)}
+  .row-actions{display:flex; gap:8px}
+  .icon-btn{
+    background:transparent; border:1px solid rgba(255,255,255,.12); color:var(--text);
+    padding:6px 10px; border-radius:10px; cursor:pointer; font-size:.85rem;
+  }
+  .icon-btn:hover{filter:brightness(1.08)}
+  .empty{
+    text-align:center; color:var(--muted); padding:24px 8px; border:1px dashed rgba(255,255,255,.15);
+    border-radius:12px; margin-top:10px;
+  }
+
+  /* --- Charts --- */
+  .charts{
+    display:grid; grid-template-columns: 1fr; gap:14px; margin-top:6px;
+  }
+  .chart-wrap{
+    background:#0e1120; border:1px solid rgba(255,255,255,.08); border-radius:16px; padding:12px;
+  }
+</style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>💸 Expense Tracker</h1>
+      <div class="actions">
+        <button class="btn secondary" id="exportBtn">Export JSON</button>
+        <button class="btn danger" id="clearBtn">Clear All</button>
+      </div>
+    </div>
+
+    <div class="grid">
+      <!-- Left: Form + Table -->
+      <div class="card">
+        <h2>Add Transaction</h2>
+        <form id="txForm">
+          <div class="field">
+            <label for="type">Type</label>
+            <select id="type" required>
+              <option value="income">Income</option>
+              <option value="expense" selected>Expense</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="amount">Amount</label>
+            <input id="amount" type="number" step="0.01" placeholder="0.00" required />
+          </div>
+
+          <div class="field">
+            <label for="date">Date</label>
+            <input id="date" type="date" required />
+          </div>
+
+          <div class="field wide">
+            <label for="category">Category</label>
+            <input id="category" list="categoryList" placeholder="e.g., Food, Salary" required />
+            <datalist id="categoryList">
+              <option value="Food"></option>
+              <option value="Transport"></option>
+              <option value="Bills"></option>
+              <option value="Entertainment"></option>
+              <option value="Shopping"></option>
+              <option value="Health"></option>
+              <option value="Education"></option>
+              <option value="Other"></option>
+              <option value="Salary"></option>
+              <option value="Freelance"></option>
+              <option value="Gifts"></option>
+            </datalist>
+          </div>
+
+          <div class="field wide">
+            <label for="note">Note (optional)</label>
+            <input id="note" type="text" placeholder="Short description..." />
+          </div>
+
+          <div class="field full">
+            <button class="btn" type="submit">Add Transaction</button>
+          </div>
+        </form>
+
+        <div class="summary">
+          <div class="chip income">
+            <div class="label">Total Income</div>
+            <div class="value" id="sumIncome">₹0</div>
+          </div>
+          <div class="chip expense">
+            <div class="label">Total Expense</div>
+            <div class="value" id="sumExpense">₹0</div>
+          </div>
+          <div class="chip balance">
+            <div class="label">Balance</div>
+            <div class="value" id="sumBalance">₹0</div>
+          </div>
+        </div>
+
+        <div class="toolbar" style="margin-top:14px">
+          <input id="search" placeholder="Search note/category…" />
+          <select id="filterType">
+            <option value="all">All</option>
+            <option value="income">Income</option>
+            <option value="expense">Expense</option>
+          </select>
+          <input id="fromDate" type="date" />
+          <input id="toDate" type="date" />
+          <button class="btn secondary" id="resetFilters">Reset</button>
+        </div>
+
+        <table class="table" id="txTable">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Type</th>
+              <th>Category</th>
+              <th>Note</th>
+              <th>Amount</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="txBody"></tbody>
+        </table>
+        <div class="empty" id="emptyState" style="display:none">No transactions yet. Add one above!</div>
+      </div>
+
+      <!-- Right: Charts -->
+      <div class="card">
+        <h2>Insights</h2>
+        <div class="charts">
+          <div class="chart-wrap">
+            <canvas id="doughnutChart" height="260"></canvas>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="lineChart" height="260"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  // ---------- Storage ----------
+  const STORAGE_KEY = "et_transactions_v1";
+  const getTx = () => JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+  const setTx = (arr) => localStorage.setItem(STORAGE_KEY, JSON.stringify(arr));
+
+  // ---------- Elements ----------
+  const txForm = document.getElementById("txForm");
+  const typeEl = document.getElementById("type");
+  const amountEl = document.getElementById("amount");
+  const dateEl = document.getElementById("date");
+  const categoryEl = document.getElementById("category");
+  const noteEl = document.getElementById("note");
+  const txBody = document.getElementById("txBody");
+  const emptyState = document.getElementById("emptyState");
+
+  const sumIncomeEl = document.getElementById("sumIncome");
+  const sumExpenseEl = document.getElementById("sumExpense");
+  const sumBalanceEl = document.getElementById("sumBalance");
+
+  const searchEl = document.getElementById("search");
+  const filterTypeEl = document.getElementById("filterType");
+  const fromDateEl = document.getElementById("fromDate");
+  const toDateEl = document.getElementById("toDate");
+  const resetFiltersBtn = document.getElementById("resetFilters");
+  const clearBtn = document.getElementById("clearBtn");
+  const exportBtn = document.getElementById("exportBtn");
+
+  // ---------- Charts ----------
+  let doughnut, line;
+
+  function formatCurrency(n){
+    const val = Number(n || 0);
+    return "₹" + val.toLocaleString(undefined, {maximumFractionDigits: 2});
+  }
+
+  function todayISO(){
+    const t = new Date();
+    const iso = new Date(t.getTime() - t.getTimezoneOffset()*60000).toISOString();
+    return iso.slice(0,10);
+  }
+
+  // ---------- Init ----------
+  dateEl.value = todayISO();
+
+  function addTransaction(e){
+    e.preventDefault();
+    const type = typeEl.value;
+    const amount = Number(amountEl.value);
+    const date = dateEl.value || todayISO();
+    const category = categoryEl.value.trim();
+    const note = noteEl.value.trim();
+
+    if(!amount || amount <= 0 || !category){
+      alert("Please enter a valid amount and category.");
+      return;
+    }
+
+    const tx = {
+      id: crypto.randomUUID(),
+      type, amount, category, note,
+      date: date
+    };
+
+    const all = getTx();
+    all.push(tx);
+    setTx(all);
+
+    txForm.reset();
+    typeEl.value = "expense";
+    dateEl.value = todayISO();
+
+    render();
+  }
+
+  function deleteTransaction(id){
+    const all = getTx().filter(t => t.id !== id);
+    setTx(all);
+    render();
+  }
+
+  function applyFilters(list){
+    const q = searchEl.value.toLowerCase().trim();
+    const typeF = filterTypeEl.value;
+    const from = fromDateEl.value ? new Date(fromDateEl.value) : null;
+    const to = toDateEl.value ? new Date(toDateEl.value) : null;
+
+    return list.filter(t => {
+      if(typeF !== "all" && t.type !== typeF) return false;
+      if(q){
+        const hay = (t.category + " " + (t.note || "")).toLowerCase();
+        if(!hay.includes(q)) return false;
+      }
+      if(from && new Date(t.date) < from) return false;
+      if(to && new Date(t.date) > to) return false;
+      return true;
+    });
+  }
+
+  function renderTable(list){
+    txBody.innerHTML = "";
+    if(list.length === 0){
+      emptyState.style.display = "block";
+      return;
+    }
+    emptyState.style.display = "none";
+
+    // Sort by date desc, then created order
+    list.sort((a,b)=> new Date(b.date) - new Date(a.date));
+
+    for(const t of list){
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td>${new Date(t.date).toLocaleDateString()}</td>
+        <td><span class="pill ${t.type}">${t.type}</span></td>
+        <td>${t.category}</td>
+        <td>${t.note ? t.note : "-"}</td>
+        <td>${formatCurrency(t.amount)}</td>
+        <td class="row-actions">
+          <button class="icon-btn" data-id="${t.id}">Delete</button>
+        </td>
+      `;
+      txBody.appendChild(tr);
+    }
+
+    // Attach delete handlers
+    txBody.querySelectorAll(".icon-btn").forEach(btn=>{
+      btn.addEventListener("click", e => {
+        const id = e.currentTarget.getAttribute("data-id");
+        deleteTransaction(id);
+      });
+    });
+  }
+
+  function computeSummary(list){
+    let inc = 0, exp = 0;
+    for(const t of list){
+      if(t.type === "income") inc += t.amount;
+      else exp += t.amount;
+    }
+    return {inc, exp, bal: inc - exp};
+  }
+
+  function renderSummary(list){
+    const {inc, exp, bal} = computeSummary(list);
+    sumIncomeEl.textContent = formatCurrency(inc);
+    sumExpenseEl.textContent = formatCurrency(exp);
+    sumBalanceEl.textContent = formatCurrency(bal);
+  }
+
+  function groupExpensesByCategory(list){
+    const map = {};
+    for(const t of list){
+      if(t.type !== "expense") continue;
+      map[t.category] = (map[t.category] || 0) + t.amount;
+    }
+    const labels = Object.keys(map);
+    const data = Object.values(map);
+    return {labels, data};
+  }
+
+  function balanceSeries(list){
+    // Sort ascending by date then compute running total
+    const sorted = [...list].sort((a,b)=> new Date(a.date) - new Date(b.date));
+    let total = 0;
+    const labels = [], data = [];
+    for(const t of sorted){
+      total += (t.type === "income" ? t.amount : -t.amount);
+      labels.push(new Date(t.date).toLocaleDateString());
+      data.push(Number(total.toFixed(2)));
+    }
+    return {labels, data};
+  }
+
+  function renderCharts(list){
+    const doughnutCtx = document.getElementById("doughnutChart").getContext("2d");
+    const lineCtx = document.getElementById("lineChart").getContext("2d");
+
+    const exp = groupExpensesByCategory(list);
+    const bal = balanceSeries(list);
+
+    // Destroy old charts to avoid duplicates
+    if(doughnut) doughnut.destroy();
+    if(line) line.destroy();
+
+    doughnut = new Chart(doughnutCtx, {
+      type: 'doughnut',
+      data: {
+        labels: exp.labels.length ? exp.labels : ["No expenses"],
+        datasets: [{ data: exp.data.length ? exp.data : [1] }]
+      },
+      options: {
+        plugins: {
+          legend: { labels: { color: '#dfe7ff' } },
+          title: { display: true, text: 'Expenses by Category', color: '#dfe7ff' }
+        }
+      }
+    });
+
+    line = new Chart(lineCtx, {
+      type: 'line',
+      data: {
+        labels: bal.labels.length ? bal.labels : [new Date().toLocaleDateString()],
+        datasets: [{ label: 'Balance Over Time', data: bal.data.length ? bal.data : [0], tension:.25 }]
+      },
+      options: {
+        scales: {
+          x: { ticks: { color: '#a7b0d3' }, grid: { color: 'rgba(255,255,255,.08)' } },
+          y: { ticks: { color: '#a7b0d3' }, grid: { color: 'rgba(255,255,255,.08)' } }
+        },
+        plugins: {
+          legend: { labels: { color: '#dfe7ff' } },
+          title: { display: true, text: 'Balance Trend', color: '#dfe7ff' }
+        }
+      }
+    });
+  }
+
+  function render(){
+    const all = getTx();
+    const filtered = applyFilters(all);
+    renderTable(filtered);
+    renderSummary(filtered);
+    renderCharts(filtered);
+  }
+
+  // ---------- Filters & Buttons ----------
+  [searchEl, filterTypeEl, fromDateEl, toDateEl].forEach(el => {
+    el.addEventListener("input", render);
+    el.addEventListener("change", render);
+  });
+  resetFiltersBtn.addEventListener("click", ()=>{
+    searchEl.value = "";
+    filterTypeEl.value = "all";
+    fromDateEl.value = "";
+    toDateEl.value = "";
+    render();
+  });
+
+  clearBtn.addEventListener("click", ()=>{
+    if(confirm("This will remove ALL transactions. Continue?")){
+      localStorage.removeItem(STORAGE_KEY);
+      render();
+    }
+  });
+
+  exportBtn.addEventListener("click", ()=>{
+    const blob = new Blob([JSON.stringify(getTx(), null, 2)], {type:"application/json"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "transactions.json";
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  // ---------- Events ----------
+  txForm.addEventListener("submit", addTransaction);
+
+  // ---------- First Render ----------
+  render();
+</script>
+</body>
+</html>
